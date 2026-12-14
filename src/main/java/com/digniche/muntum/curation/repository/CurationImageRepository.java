@@ -32,6 +32,12 @@ public interface CurationImageRepository
             UUID curationId
     );
 
+    /**
+     * 여러 큐레이션의 전체 이미지 일괄 조회
+     */
+    List<CurationImage> findAllByCuration_IdInOrderByDisplayOrderAsc(
+            Collection<UUID> curationIds
+    );
 
     /**
      * 이미지 개수 확인
