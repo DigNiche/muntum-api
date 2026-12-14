@@ -22,6 +22,8 @@ import com.digniche.muntum.program.service.ProgramService;
 import com.digniche.muntum.user.entity.User;
 import com.digniche.muntum.user.entity.UserRole;
 import com.digniche.muntum.user.service.CuratorProfileService;
+import com.digniche.muntum.program.service.ProgramImageService;
+import com.digniche.muntum.program.service.ProgramService;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -71,6 +74,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         PublicCurationQueryService.class,
         CurationService.class,
         CurationImageService.class,
+        ProgramImageService.class,
         CuratorProfileService.class,
         UserDisplayResolver.class,
         CurationLikeResponseTest.TestAuditConfig.class
