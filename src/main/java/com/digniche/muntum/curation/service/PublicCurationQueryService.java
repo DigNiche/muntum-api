@@ -15,6 +15,8 @@ import com.digniche.muntum.program.entity.ProgramStatus;
 import com.digniche.muntum.program.repository.ProgramRepository;
 import com.digniche.muntum.user.dto.response.CuratorProfileResponse;
 import com.digniche.muntum.user.service.CuratorProfileService;
+import com.digniche.muntum.curation.dto.response.PublicCurationFeedResponse;
+import com.digniche.muntum.program.service.ProgramImageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,7 @@ public class PublicCurationQueryService {
     private final CuratorProfileService curatorProfileService;
     private final ProgramRepository programRepository;
     private final CurationLikeQueryService curationLikeQueryService;
+    private final ProgramImageService programImageService;
 
     /**
      * 프로그램과 연결된 큐레이션 목록 조회
@@ -62,6 +65,26 @@ public class PublicCurationQueryService {
         return PageResponse.from(responsePage);
     }
 
+    /**
+     * 전체 공개 큐레이션 피드 조회
+     */
+    public PageResponse<PublicCurationFeedResponse> getFeed(
+            UUID userId, int page, int size
+    ) {
+        // 1. 공개 큐레이션 페이징 조회
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<Curation> curations = curationRepository.findPublicFeed(
+                CurationPublicationStatus.PUBLISHED,
+                PUBLIC_VIEWABLE_STATUSES,
+                pageable
+        );
+
+        // 2. 조회된 데이터를 피드 응답으로 변환
+        Page<PublicCurationFeedResponse> responsePage = toFeedResponses(curations, userId);
+
+        return PageResponse.from(responsePage);
+    }
 
     public List<PublicCurationSummaryResponse> getAllSummaries(UUID programId, UUID userId) {
         List<Curation> curations = curationRepository.findAllByProgram_IdAndPublicationStatusAndDeletedAtIsNullOrderByReviewedAtDesc(
@@ -115,5 +138,57 @@ public class PublicCurationQueryService {
     private void validatePublicProgram(UUID programId) {
         programRepository.findByIdAndDeletedAtIsNullAndStatusIn(programId, PUBLIC_VIEWABLE_STATUSES)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROGRAM_NOT_FOUND));
+    }
+
+    /**
+     * 공개 큐레이션 피드 응답 조립
+     */
+    private Page<PublicCurationFeedResponse> toFeedResponses(
+            Page<Curation> curations, UUID userId
+    ) {
+        List<Curation> content = curations.getContent();
+
+        // 1. 일괄 조회에 필요한 ID 추출
+        List<UUID> curationIds = content.stream()
+                .map(Curation::getId)
+                .toList();
+
+        List<UUID> curatorIds = content.stream()
+                .map(Curation::getCuratorId)
+                .distinct()
+                .toList();
+
+        List<UUID> programIds = content.stream()
+                .map(curation -> curation.getProgram().getId())
+                .distinct()
+                .toList();
+
+        // 2. 관련 데이터 일괄 조회
+        Map<UUID, CuratorProfileResponse> curatorMap =
+                curatorProfileService.getCurationAuthorProfiles(curatorIds);
+
+        Map<UUID, List<CurationImageResponse>> imagesMap =
+                curationImageService.getImagesMap(curationIds);
+
+        Map<UUID, String> programThumbnailMap =
+                programImageService.getThumbnailMap(programIds);
+
+        Map<UUID, CurationLikeResponse> likeMap =
+                curationLikeQueryService.getLikes(content, userId);
+
+        // 3. 큐레이션별 응답 DTO 조립
+        return curations.map(curation ->
+                PublicCurationFeedResponse.from(
+                        curation,
+                        curatorMap.get(curation.getCuratorId()),
+                        imagesMap.getOrDefault(
+                                curation.getId(), List.of()
+                        ),
+                        programThumbnailMap.get(
+                                curation.getProgram().getId()
+                        ),
+                        likeMap.get(curation.getId())
+                )
+        );
     }
 }

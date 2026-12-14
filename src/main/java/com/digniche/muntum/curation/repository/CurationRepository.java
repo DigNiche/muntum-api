@@ -210,4 +210,37 @@ public interface CurationRepository extends JpaRepository<Curation, UUID> {
 """)
     Optional<Curation> findWithProgramById(@Param("curationId") UUID curationId);
 
+    /**
+     * 전체 공개 큐레이션 피드 페이징 조회
+     */
+    @Query(
+            value = """
+            SELECT c
+            FROM Curation c
+            JOIN FETCH c.program p
+            WHERE c.publicationStatus = :publicationStatus
+              AND c.deletedAt IS NULL
+              AND p.deletedAt IS NULL
+              AND p.status IN :programStatuses
+            ORDER BY c.createdAt DESC, c.id DESC
+            """,
+            countQuery = """
+            SELECT COUNT(c)
+            FROM Curation c
+            JOIN c.program p
+            WHERE c.publicationStatus = :publicationStatus
+              AND c.deletedAt IS NULL
+              AND p.deletedAt IS NULL
+              AND p.status IN :programStatuses
+            """
+    )
+    Page<Curation> findPublicFeed(
+            @Param("publicationStatus")
+            CurationPublicationStatus publicationStatus,
+
+            @Param("programStatuses")
+            List<ProgramStatus> programStatuses,
+
+            Pageable pageable
+    );
 }
