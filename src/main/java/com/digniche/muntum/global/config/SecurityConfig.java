@@ -83,6 +83,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/editor-picks", "/api/v1/editor-picks/*").permitAll()
                         // 에디터픽 대표 이미지 (local 정적 리소스)
                         .requestMatchers(HttpMethod.GET, "/uploads/editor-pick/*").permitAll()
+                        // 에디터픽 공개 API
+                        .requestMatchers(HttpMethod.GET, "/api/v1/editor-picks", "/api/v1/editor-picks/*").permitAll()
+                        // 전체 공개 큐레이션 피드 조회 API
+                        .requestMatchers(HttpMethod.GET, "/api/v1/curations").permitAll()
 
                         .anyRequest().authenticated()
                 )

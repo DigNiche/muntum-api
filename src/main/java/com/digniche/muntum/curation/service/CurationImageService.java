@@ -209,7 +209,6 @@ public class CurationImageService {
                 ));
     }
 
-
     /**
      * Entity -> DTO 변환
      */
@@ -217,5 +216,29 @@ public class CurationImageService {
         return images.stream()
                 .sorted(Comparator.comparingInt(CurationImage::getDisplayOrder)) // 명시적 display order 기준 정렬
                 .map(CurationImageResponse::from).toList();
+    }
+
+    /**
+     * 여러 큐레이션의 전체 이미지 Map 조회
+     * key = curationId
+     * value = 이미지 DTO 목록
+     */
+    public Map<UUID, List<CurationImageResponse>> getImagesMap(
+            Collection<UUID> curationIds
+    ) {
+        if (curationIds == null || curationIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return curationImageRepository
+                .findAllByCuration_IdInOrderByDisplayOrderAsc(curationIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        image -> image.getCuration().getId(),
+                        Collectors.mapping(
+                                CurationImageResponse::from,
+                                Collectors.toList()
+                        )
+                ));
     }
 }

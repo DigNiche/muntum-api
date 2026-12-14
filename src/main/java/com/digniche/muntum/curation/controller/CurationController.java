@@ -21,6 +21,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.digniche.muntum.curation.dto.request.CurationUpdateRequest;
+import com.digniche.muntum.curation.dto.response.PublicCurationFeedResponse;
+import com.digniche.muntum.curation.service.PublicCurationQueryService;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,6 +33,40 @@ import java.util.UUID;
 @RequestMapping("/api/v1/curations")
 public class CurationController {
     private final CurationService curationService;
+    private final PublicCurationQueryService publicCurationQueryService;
+
+    /**
+     * 전체 공개 큐레이션 피드 조회
+     */
+    @GetMapping
+    public ResponseEntity<ApiResponse<PageResponse<PublicCurationFeedResponse>>>
+    getFeed(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "페이지 번호는 0 이상이어야 합니다.")
+            int page,
+
+            @RequestParam(defaultValue = "20")
+            @Min(value = 1, message = "페이지 크기는 1 이상이어야 합니다.")
+            @Max(value = 100, message = "페이지 크기는 100 이하여야 합니다.")
+            int size
+    ) {
+        UUID userId = userPrincipal != null
+                ? userPrincipal.getUserId()
+                : null;
+
+        PageResponse<PublicCurationFeedResponse> response =
+                publicCurationQueryService.getFeed(userId, page, size);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "공개 큐레이션 피드 조회에 성공했습니다.",
+                        response
+                )
+        );
+    }
+
     /**
      * 큐레이션 등록
      */
