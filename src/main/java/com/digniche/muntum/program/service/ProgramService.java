@@ -65,7 +65,8 @@ public class ProgramService {
     private final CuratorProfileService curatorProfileService;
     private final PublicCurationQueryService publicCurationQueryService;
 
-    private static final List<ProgramStatus> MANAGER_VIEWABLE = List.of(ProgramStatus.ACTIVE, ProgramStatus.HIDDEN, ProgramStatus.ENDED);
+    // ProgramQueryService(같은 패키지)도 쓰도록 package-private으로 둔다
+    static final List<ProgramStatus> MANAGER_VIEWABLE = List.of(ProgramStatus.ACTIVE, ProgramStatus.HIDDEN, ProgramStatus.ENDED);
     private static final int MAP_MAX_RESULTS = 200;
     // ProgramQueryService(같은 패키지)도 쓰도록 package-private으로 둔다
     static final List<ProgramStatus> ACTIVE_ONLY = List.of(ProgramStatus.ACTIVE); // 현재 운영중

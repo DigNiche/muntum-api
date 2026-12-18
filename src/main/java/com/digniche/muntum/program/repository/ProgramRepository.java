@@ -56,6 +56,23 @@ public interface ProgramRepository extends JpaRepository<Program, UUID> {
     Page<Program> findByDeletedAtIsNull(Pageable pageable);
     Page<Program> findByStatusAndDeletedAtIsNull(ProgramStatus status, Pageable pageable);
 
+
+    /*
+     * 키워드에 연결된 프로그램 목록 (등록일 최신순)
+     * - statuses: ACTIVE/HIDDEN/ENDED 프로그램들 포함. DELETED 제외
+     */
+    @Query("""
+    SELECT p
+    FROM Program p
+    JOIN ProgramKeyword pk ON pk.program = p
+    WHERE pk.keyword.id = :keywordId
+    AND p.deletedAt IS NULL
+    AND p.status IN :statuses
+    ORDER BY p.createdAt DESC, p.id DESC
+    """)
+    Page<Program> findProgramsByKeywordId(@Param("keywordId") UUID keywordId, @Param("statuses") Collection<ProgramStatus> statuses, Pageable pageable);
+
+
     /*
     * 마감일이 이번달인 목록 중 마감일이 오늘 날짜와 가까운 순으로 정렬
     * 정렬 키
