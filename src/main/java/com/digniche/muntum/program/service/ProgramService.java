@@ -286,7 +286,8 @@ public class ProgramService {
 
 
     // 헬퍼: toCardResponsePage의 List 버전 (썸네일/키워드 배치 조회 동일)
-    private List<ProgramCardResponse> toCardResponseList(List<Program> programs) {
+    // ProgramQueryService(같은 패키지)도 카드 응답 변환에 쓰도록 package-private으로 둔다
+    List<ProgramCardResponse> toCardResponseList(List<Program> programs) {
         if (programs.isEmpty()) {
             return List.of();
         }

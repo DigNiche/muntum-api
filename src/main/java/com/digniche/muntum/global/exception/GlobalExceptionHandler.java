@@ -48,6 +48,15 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
     }
 
+    // 실패 응답에 data를 함께 담는 예외 처리 (BusinessException 핸들러보다 먼저 선택된다)
+    @ExceptionHandler(BusinessExceptionWithData.class)
+    public ResponseEntity<ApiResponse<Object>> handleBusinessExceptionWithData(BusinessExceptionWithData e) {
+        ErrorCode errorCode = e.getErrorCode();
+        return ResponseEntity
+                .status(errorCode.getStatus())
+                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage(), e.getData()));
+    }
+
     // @Valid 검증 실패 시 Spring이 throw하는 예외 처리
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException e) {

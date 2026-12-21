@@ -118,6 +118,7 @@ public enum ErrorCode {
     KEYWORD_NOT_FOUND("K001", "존재하지 않는 키워드입니다", HttpStatus.BAD_REQUEST),
     KEYWORD_ALREADY_EXISTS("K002", "이미 존재하는 키워드입니다", HttpStatus.CONFLICT),
     INVALID_KEYWORD_TYPE("K003", "유효하지 않은 키워드 타입입니다", HttpStatus.BAD_REQUEST),
+    KEYWORD_REQUIRED_BY_PROGRAMS("K004", "이 키워드만 연결된 프로그램이 있어 삭제할 수 없습니다", HttpStatus.CONFLICT),
 
     // 스크랩
     SCRAP_NOT_FOUND("C001", "존재하지 않는 스크랩입니다", HttpStatus.NOT_FOUND),

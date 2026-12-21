@@ -74,6 +74,29 @@ public interface ProgramRepository extends JpaRepository<Program, UUID> {
 
 
     /*
+     * 이 키워드를 지우면 활성 키워드가 하나도 남지 않는 프로그램 목록 (등록일 최신순, 페이징 없음)
+     * - 이 키워드 말고 활성 키워드가 연결되어 있지 않은 프로그램. 비활성 키워드는 키워드로 세지 않음
+     */
+    @Query("""
+    SELECT p
+    FROM Program p
+    JOIN ProgramKeyword pk ON pk.program = p
+    WHERE pk.keyword.id = :keywordId
+    AND p.deletedAt IS NULL
+    AND p.status IN :statuses
+    AND NOT EXISTS (
+        SELECT 1
+        FROM ProgramKeyword other
+        WHERE other.program = p
+        AND other.keyword.id <> :keywordId
+        AND other.keyword.active = true
+    )
+    ORDER BY p.createdAt DESC, p.id DESC
+    """)
+    List<Program> findProgramsLeftWithoutActiveKeyword(@Param("keywordId") UUID keywordId, @Param("statuses") Collection<ProgramStatus> statuses);
+
+
+    /*
     * 마감일이 이번달인 목록 중 마감일이 오늘 날짜와 가까운 순으로 정렬
     * 정렬 키
     *   - 1. 미종료(0) / 종료(1) 그룹 분리

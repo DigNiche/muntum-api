@@ -69,12 +69,10 @@ public class KeywordController {
     /**
      * 키워드 삭제
      */
-    @PreAuthorize("hasAnyRole('CURATOR', 'MANAGER')")
+    @PreAuthorize("hasRole('MANAGER')")
     @DeleteMapping("/{keyword_id}")
-    public ResponseEntity<ApiResponse<Void>> removeKeyword(
-            @PathVariable("keyword_id") UUID keywordId) {
+    public ResponseEntity<ApiResponse<Void>> removeKeyword(@PathVariable("keyword_id") UUID keywordId) {
         keywordService.deleteKeyword(keywordId);
-
         return ResponseEntity.ok(ApiResponse.success("키워드가 삭제되었습니다.", null));
     }
 

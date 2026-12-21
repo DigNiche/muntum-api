@@ -165,4 +165,15 @@ public class ProgramQueryService {
         );
         return PageResponse.from(programService.toCardResponsePage(programPage));
     }
+
+
+    /**
+     * keywordId 키워드를 지우면 활성 키워드가 0개가 되는 프로그램 목록 조회
+     * - 비활성 키워드만 남는 프로그램도 포함
+     * - 삭제되지 않은 ACTIVE·HIDDEN·ENDED 프로그램만, 등록일 최신순
+     */
+    public List<ProgramCardResponse> getProgramsOnlyLinkedTo(UUID keywordId) {
+        List<Program> programs = programRepository.findProgramsLeftWithoutActiveKeyword(keywordId, ProgramService.MANAGER_VIEWABLE);
+        return programService.toCardResponseList(programs);
+    }
 }

@@ -88,6 +88,19 @@ class ProgramQueryServiceKeywordProgramsTest {
         assertThat(response.totalElements()).isZero();
     }
 
+    @Test
+    void 삭제_판단용_목록은_조회_API와_같은_운영_중_숨김_종료_상태를_넘기고_카드로_바꾼다() {
+        List<Program> programs = List.of();
+        when(programRepository.findProgramsLeftWithoutActiveKeyword(any(), any())).thenReturn(programs);
+        when(programService.toCardResponseList(programs)).thenReturn(List.of());
+
+        List<ProgramCardResponse> response = programQueryService.getProgramsOnlyLinkedTo(keywordId);
+
+        verify(programRepository).findProgramsLeftWithoutActiveKeyword(
+                keywordId, List.of(ProgramStatus.ACTIVE, ProgramStatus.HIDDEN, ProgramStatus.ENDED));
+        assertThat(response).isEmpty();
+    }
+
     private void stubEmptyPage() {
         Page<Program> empty = Page.empty();
         Page<ProgramCardResponse> emptyCards = Page.empty();
