@@ -650,6 +650,8 @@ public class ProgramService {
 
     @Transactional
     public ProgramResponse updateProgramStatus(UUID programId, ProgramStatus status) {
+        if (status == ProgramStatus.DELETED) throw new BusinessException(ErrorCode.RESTRICTED_STATUS_CHANGE);
+
         Program program = getExistingProgram(programId);
 
         program.updateStatus(status);
