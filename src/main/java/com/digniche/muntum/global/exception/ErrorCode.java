@@ -78,6 +78,7 @@ public enum ErrorCode {
     INVALID_SEARCH_CONDITION("P003", "검색어 검색과 키워드 검색은 동시에 사용할 수 없습니다.", HttpStatus.BAD_REQUEST),
     INVALID_ACCESS_SECTION("P004", "Hot 필터 칩은 지도에서만 사용할 수 있습니다.", HttpStatus.BAD_REQUEST),
     INVALID_RESERVATION_TYPE("P005", "존재하지 않는 예약 방식입니다.", HttpStatus.BAD_REQUEST),
+    PROGRAM_KEYWORD_REQUIRED("P006", "키워드를 하나 이상 선택해야 합니다.", HttpStatus.BAD_REQUEST),
 
     // 이미지
     IMAGE_NOT_FOUND("I001", "존재하지 않는 이미지입니다.", HttpStatus.NOT_FOUND),

@@ -29,18 +29,17 @@ public class ProgramKeywordService {
     private final ProgramKeywordRepository programKeywordRepository;
 
     /**
-     * 키워드 연결 저장 (등록/교체 공통 내부 로직)
+     * 검증된 키워드를 프로그램에 연결 (등록용)
+     * - 키워드는 프로그램 저장 전에 {@link #validateAndGetKeywords}로 미리 검증해 둠
      */
-    // 빈 리스트는 replaceKeywords에서 "전체 삭제" 의미로 사용됨.
-// saveKeywords 단독 호출에서는 저장할 키워드가 없으므로 아무 작업도 하지 않는다.
     @Transactional
-    public void saveKeywords(Program program, List<String> keywordNames) {
-        List<Keyword> keywords = validateAndGetKeywords(keywordNames);
+    public void saveKeywords(Program program, List<Keyword> keywords) {
         saveLinks(program, keywords);
     }
 
     /**
-     * 키워드 전체 교체 (PUT용): 기존 삭제 → flush → 새로 저장
+     * 키워드 전체 교체 (PUT용): 키워드 검증 후 -> 기존 삭제 -> flush -> 새로 저장
+     * - 빈 목록으로 키워드를 모두 지우는 요청은 막음
      */
     @Transactional
     public void replaceKeywords(Program program, List<String> keywordNames) {
@@ -62,12 +61,12 @@ public class ProgramKeywordService {
 
     /**
      * 검증 + 활성 키워드 조회 (등록/수정 공통)
+     * - 키워드는 1~3개. null이거나, 빈 목록이면 PROGRAM_KEYWORD_REQUIRED
+     * - 수정에서 null은 '키워드 미변경'이라 호출부가 이 메서드를 부르지 않음
      */
-    // null: 등록 시 키워드 없음, 수정 시에는 호출부에서 미변경으로 처리
-    // empty: 연결할 키워드 없음. replaceKeywords에서는 전체 삭제 의미
-    private List<Keyword> validateAndGetKeywords(List<String> keywordNames) {
+    public List<Keyword> validateAndGetKeywords(List<String> keywordNames) {
         if (keywordNames == null || keywordNames.isEmpty()) {
-            return List.of();
+            throw new BusinessException(ErrorCode.PROGRAM_KEYWORD_REQUIRED);
         }
 
         List<String> distinctNames = keywordNames.stream().distinct().toList();   // ← dedupe 필수
