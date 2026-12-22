@@ -95,12 +95,12 @@ public class ProgramController {
 
     /**
      * 프로그램 목록 조회 + 검색 (텍스트 / 키워드) 통합 진입점
-     * - search : 텍스트 검색 (프로그램명/한줄소개/큐레이션) — 다음 단계 구현
-     * - keywordIds : 키워드 복수 검색
-     * - chip : 필터 칩 단일 선택
-     * - 둘 다 없으면 일반 목록 (sort/order 적용)
-     * - search와 keywordIds 동시 사용 불가 (서비스에서 가드)
-     * - 주의: keywordIds 검색 시 정렬은 고정이라 sort/order는 무시됨
+     * - search는 프로그램명, 한 줄 소개, 설명, 장소명, 기존 큐레이션 문구와 공개 큐레이션의 한 줄 소개·본문을 검색한다.
+     * - keywordNames는 검색할 키워드 이름 목록이다.
+     * - chip은 단일 필터로 지정할 수 있다.
+     * - search와 keywordNames는 동시에 사용할 수 없다.
+     * - 두 검색 조건이 모두 없으면 일반 목록에 sort와 order를 적용한다.
+     * - 텍스트 및 키워드 검색은 쿼리에 지정된 순서로 정렬한다.
      */
     @GetMapping("")
      public ResponseEntity<ApiResponse<PageResponse<ProgramCardResponse>>> getPrograms(

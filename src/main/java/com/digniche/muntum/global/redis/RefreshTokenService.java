@@ -16,7 +16,7 @@ public class RefreshTokenService {
 
     private final StringRedisTemplate redisTemplate;
     private static final String PREFIX = "refresh:";
-    // 저장: 로그인 / 토큰 재발급 시
+    // TokenIssuer가 토큰을 발급할 때 사용자별 리프레시 토큰을 Redis에 저장한다.
     public void save(UUID userId, String refreshToken, long refreshTokenExpirationTime) {
         redisTemplate.opsForValue()
                 .set(PREFIX + userId, refreshToken, refreshTokenExpirationTime, TimeUnit.MILLISECONDS);
@@ -32,12 +32,3 @@ public class RefreshTokenService {
         redisTemplate.delete(PREFIX + userId);
     }
 }
-
-
-/* 검증 방법
-로그인 후
-redis-cli GET refresh:{userId}
-로 저장 여부 직접 확인
-RedisTokenService는 다음 단계인 AuthService.login() 수정 시 실제로 연결되어 동작 검증 가능
-
- */

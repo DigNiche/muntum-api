@@ -146,7 +146,7 @@ public class SocialLoginService {
             SocialUserInfo socialUser
     ) {
         /*
-         * 카카오는 추후 별도 처리
+         * Apple에서만 인가 코드를 교환하고 발급받은 리프레시 토큰을 암호화한다.
          */
         if (request.provider() != SocialProvider.APPLE) {
             return null;

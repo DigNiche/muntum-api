@@ -26,8 +26,8 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * SecuritySecurityContext에 인증 정보를 채워주는 필터 - Authorization 헤더 검사하여 진행
- * - DB 조회 없이 JWT claims만으로 인증 구성
+ * Authorization 헤더의 접근 토큰을 검증하고 블랙리스트와 DB의 사용자 활성 상태를 확인한다.
+ * 인증에 성공하면 JWT의 사용자 ID와 역할로 SecurityContext에 인증 정보를 설정한다.
  */
 @Slf4j
 @Component

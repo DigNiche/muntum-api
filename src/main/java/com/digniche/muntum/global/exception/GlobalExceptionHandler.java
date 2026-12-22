@@ -14,6 +14,7 @@ import com.digniche.muntum.program.entity.ReservationType;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -42,10 +43,7 @@ public class GlobalExceptionHandler {
     // ApiResponse.fail() 호출 예외 처리
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException e) {
-        ErrorCode errorCode = e.getErrorCode();
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
+        return failure(e.getErrorCode());
     }
 
     // @Valid 검증 실패 시 Spring이 throw하는 예외 처리
@@ -56,36 +54,24 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .orElse("잘못된 요청입니다.");
 
-        ErrorCode errorCode = ErrorCode.INVALID_REQUEST;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), message));
+        return failure(ErrorCode.INVALID_REQUEST, message);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatchException(MethodArgumentTypeMismatchException e) {
-        ErrorCode errorCode = ErrorCode.INVALID_REQUEST;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
+        return failure(ErrorCode.INVALID_REQUEST);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
-        ErrorCode errorCode = ErrorCode.ACCESS_DENIED;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
+        return failure(ErrorCode.ACCESS_DENIED);
     }
 
     // 필수 파라미터 누락 시
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiResponse<Void>> handleMissingParameterException(MissingServletRequestParameterException e) {
-        ErrorCode errorCode = ErrorCode.INVALID_REQUEST;
         String message = "필수 파라미터가 누락되었습니다: " + e.getParameterName();
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), message));
+        return failure(ErrorCode.INVALID_REQUEST, message);
     }
 
     // Jackson의 역직렬화 실패 : Enum에 일치하지 않는 항목일 때 예외 처리
@@ -124,28 +110,20 @@ public class GlobalExceptionHandler {
             }
             // TODO: Enum 추가 시 작성
         }
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), message));
+        return failure(errorCode, message);
     }
 
     // 업로드 파일/요청 크기가 spring.servlet.multipart 제한을 초과했을 때
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
-        ErrorCode errorCode = ErrorCode.FILE_SIZE_EXCEEDED;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
+        return failure(ErrorCode.FILE_SIZE_EXCEEDED);
     }
 
     // 필수 멀티파트 파트 누락 시 (예: @RequestPart(value="ooo"))
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ApiResponse<Void>> handleMissingServletRequestPartException(MissingServletRequestPartException e) {
-        ErrorCode errorCode = ErrorCode.INVALID_REQUEST;
         String message = "필수 파트가 누락되었습니다: " + e.getRequestPartName();
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), message));
+        return failure(ErrorCode.INVALID_REQUEST, message);
     }
 
     // @RequestParam, @PathVariable 등 파라미터 검증(@Min 등) 실패 시
@@ -158,9 +136,7 @@ public class GlobalExceptionHandler {
                 .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
                 .orElse(errorCode.getMessage());
 
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), message));
+        return failure(errorCode, message);
     }
     // DB 접근 예외: 데드락·락 대기 시간 초과면 "잠시 후 다시 시도"(G004), 그 밖은 서버 오류
     // G004는 5xx라 장애 집계에 섞이므로, 고정 태그를 붙인 WARN 로그로 실제 장애와 구분해 셀 수 있게 한다
@@ -174,10 +150,7 @@ public class GlobalExceptionHandler {
         log.warn("[RETRYABLE_LOCK_CONFLICT] mysqlErrorCode={} {} {}",
                 retryableErrorCode.get(), request.getMethod(), request.getRequestURI());
 
-        ErrorCode errorCode = ErrorCode.RETRY_LATER;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
+        return failure(ErrorCode.RETRY_LATER);
     }
 
     // 이 외 모든 Catch 예외 처리
@@ -185,11 +158,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
         log.error("Unhandled exception", e);
 
-        ErrorCode errorCode = ErrorCode.SERVER_ERROR;
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), errorCode.getMessage()));
-
+        return failure(ErrorCode.SERVER_ERROR);
     }
 
     // 요청 Content-Type이 API가 받는 형식과 다를 때 (예: multipart API에 raw JSON 전송)
@@ -200,8 +169,16 @@ public class GlobalExceptionHandler {
         if (!e.getSupportedMediaTypes().isEmpty()) {
             message += " 지원 형식: " + e.getSupportedMediaTypes();   // 예: [multipart/form-data]
         }
-        return ResponseEntity
-                .status(errorCode.getStatus())
-                .body(ApiResponse.fail(errorCode.getStatus().value(), errorCode.getCode(), message));
+        return failure(errorCode, message);
+    }
+
+    private ResponseEntity<ApiResponse<Void>> failure(ErrorCode errorCode) {
+        return failure(errorCode, errorCode.getMessage());
+    }
+
+    private ResponseEntity<ApiResponse<Void>> failure(ErrorCode errorCode, String message) {
+        HttpStatus status = errorCode.getStatus();
+        return ResponseEntity.status(status)
+                .body(ApiResponse.fail(status.value(), errorCode.getCode(), message));
     }
 }

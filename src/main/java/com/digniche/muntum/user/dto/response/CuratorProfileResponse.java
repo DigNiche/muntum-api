@@ -20,7 +20,7 @@ public record CuratorProfileResponse(
         );
     }
     /**
-     * 프로필 이미지 + 큐레이션 수 포함
+     * 프로필 이미지 URL을 포함한 큐레이터 정보
      */
     public static CuratorProfileResponse from(
             UUID curatorId,

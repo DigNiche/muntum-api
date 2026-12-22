@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -76,14 +77,7 @@ public class ProgramService {
     public ProgramResponse createProgram(ProgramCreateRequest request, List<MultipartFile> files
     ) {
         Program savedProgram = createProgramWithAssets(request, files);
-
-        List<ProgramImageResponse> images = programImageService.getOrderedImages(savedProgram.getId());
-
-        List<ProgramKeywordResponse> keywords = programKeywordService.getKeywords(savedProgram.getId())
-                .stream()
-                .map(ProgramKeywordResponse::from)
-                .toList();
-        return ProgramResponse.from(savedProgram, images, keywords);
+        return toBasicProgramResponse(savedProgram);
     }
 
     /**
@@ -118,7 +112,7 @@ public class ProgramService {
 
     /**
      * 프로그램 목록 조회 + 검색 통합 진입점 (합의 1: 서비스 최상단 디스패치)
-     * - 텍스트 검색(search)과 키워드 검색(keywordIds)은 동시 사용 불가
+     * - 텍스트 검색(search)과 키워드 검색(keywordNames)은 동시 사용 불가
      */
     @Transactional(readOnly = true)
     public PageResponse<ProgramCardResponse> getPrograms(
@@ -284,11 +278,19 @@ public class ProgramService {
     }
 
 
-    // 헬퍼: toCardResponsePage의 List 버전 (썸네일/키워드 배치 조회 동일)
     private List<ProgramCardResponse> toCardResponseList(List<Program> programs) {
         if (programs.isEmpty()) {
             return List.of();
         }
+        return programs.stream().map(createCardMapper(programs)).toList();
+    }
+
+    // ProgramQueryService와 VibeMateProgramService에서도 사용한다.
+    Page<ProgramCardResponse> toCardResponsePage(Page<Program> programPage) {
+        return programPage.map(createCardMapper(programPage.getContent()));
+    }
+
+    private Function<Program, ProgramCardResponse> createCardMapper(List<Program> programs) {
         List<UUID> programIds = programs.stream().map(Program::getId).toList();
         Map<UUID, String> thumbnailMap = programImageService.getThumbnailMap(programIds);
         Map<UUID, List<ProgramKeywordResponse>> keywordMap = programKeywordRepository
@@ -299,18 +301,16 @@ public class ProgramService {
                         Collectors.mapping(ProgramKeywordResponse::from, Collectors.toList())
                 ));
 
-        return programs.stream()
-                .map(program -> ProgramCardResponse.from(
-                        program,
-                        thumbnailMap.get(program.getId()),
-                        keywordMap.getOrDefault(program.getId(), List.of())
-                ))
-                .toList();
+        return program -> ProgramCardResponse.from(
+                program,
+                thumbnailMap.get(program.getId()),
+                keywordMap.getOrDefault(program.getId(), List.of())
+        );
     }
 
     /**
      * 프로그램 단건 조회
-     * - 조회수 증가가 있으므로 readOnly 트랜잭션이 아니다.
+     * - 반응 요약, 등록자 프로필, 공개 큐레이션을 함께 조회한다.
      */
     @Transactional
     public ProgramResponse getProgram(UUID programId, UUID userId) {
@@ -366,10 +366,14 @@ public class ProgramService {
             programImageService.replaceImages(program, files); // 반드시 마지막
         }
 
+        return toBasicProgramResponse(program);
+    }
 
+    private ProgramResponse toBasicProgramResponse(Program program) {
+        UUID programId = program.getId();
         List<ProgramImageResponse> images = programImageService.getOrderedImages(programId);
-
-        List<ProgramKeywordResponse> keywords = programKeywordService.getKeywords(programId).stream()
+        List<ProgramKeywordResponse> keywords = programKeywordService.getKeywords(programId)
+                .stream()
                 .map(ProgramKeywordResponse::from)
                 .toList();
         return ProgramResponse.from(program, images, keywords);
@@ -400,7 +404,7 @@ public class ProgramService {
     }
 
     /**
-     *  관리자 작업용(수정, 삭제, 상태변경용 (ACTIVE/ENDED/HIDDEN = DeletedAt 만 null))
+     * 관리자 수정·삭제·상태 변경 시 프로그램 상태와 관계없이 삭제되지 않은 프로그램을 조회한다.
      */
     private Program getExistingProgram(UUID programId) {
         return programRepository.findByIdAndDeletedAtIsNull(programId)
@@ -437,36 +441,7 @@ public class ProgramService {
         return dateList;
     }
 
-    private List<LocalDate> extractFromOperatingPeriod(String operatingPeriod) {
-        if (operatingPeriod != null) {
-            return validateProgramPeriod(operatingPeriod);
-        }
-        return null;
-    }
-
-    //헬퍼
-    // ProgramQueryService(같은 패키지)도 카드 응답 변환에 쓰도록 package-private으로 둔다
-    Page<ProgramCardResponse> toCardResponsePage(Page<Program> programPage) {
-        List<UUID> programIds = programPage.getContent().stream().map(Program::getId).toList();
-        Map<UUID, String> thumbnailMap = programImageService.getThumbnailMap(programIds);
-        Map<UUID, List<ProgramKeywordResponse>> keywordMap = programKeywordRepository
-                .findByProgramIdIn(programIds)
-                .stream()
-                .collect(Collectors.groupingBy(
-                        pk -> pk.getProgram().getId(),
-                        Collectors.mapping(ProgramKeywordResponse::from, Collectors.toList())
-                ));
-
-        return programPage.map(program ->
-                ProgramCardResponse.from(
-                        program,
-                        thumbnailMap.get(program.getId()),
-                        keywordMap.getOrDefault(program.getId(), List.of())
-                        )
-                );
-    }
-
-    //키워드 검색(사용자가 칩으로 직접 선택한 keywordIds 기반)
+    // 키워드 이름으로 활성 키워드를 조회한 뒤 해당 ID로 프로그램을 검색한다.
     @Transactional(readOnly = true)
     public PageResponse<ProgramCardResponse> searchProgramsByKeywords(
             List<String> keywordNames, ProgramFilterCondition filter, int page, int size) {
@@ -476,7 +451,7 @@ public class ProgramService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
-        //2. 키워드 검증: 없거나 비활성인 UUID 섞였으면 입력단에서 거절
+        // 2. 요청한 이름 중 활성 키워드에 없는 이름이 있으면 거절한다.
         List<Keyword> found = keywordRepository.findAllByNameInAndActiveTrue(distinctNames);
         if (found.size() != distinctNames.size()) {
             throw new BusinessException(ErrorCode.KEYWORD_NOT_FOUND);
@@ -503,7 +478,7 @@ public class ProgramService {
         return PageResponse.from(toCardResponsePage(programPage));
     }
 
-    // 텍스트 검색 (프로그램명/한줄소개/큐레이션 LIKE)
+    // 프로그램 정보와 공개 큐레이션의 한 줄 소개 및 본문을 검색한다.
     @Transactional(readOnly=true)
     public PageResponse<ProgramCardResponse> searchProgramsByText(
             UUID userId, String search, ProgramFilterCondition filter, int page, int size) {
@@ -581,37 +556,6 @@ public class ProgramService {
                 .replace("_", "\\_");
     }
 
-    /*private ProgramFilterCondition createFilterCondition(ProgramType programType, ProgramFilterChip chip) {
-        if (chip == null) {
-            return new ProgramFilterCondition(null, null, programType,null,  null);
-        }
-        return switch (chip) {
-            case HOT -> throw new BusinessException(ErrorCode.INVALID_ACCESS_SECTION);
-            case FREE           -> new ProgramFilterCondition(true, null, programType,null, null);
-            case NO_RESERVATION -> new ProgramFilterCondition(null, true, programType,null, null);
-            case THIS_WEEK -> {
-                LocalDate today = LocalDate.now();
-                LocalDate weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-                yield new ProgramFilterCondition( null, null, programType, today, weekEnd);
-            }
-            // 기존 chip=EXHIBITION 방식 당분간 지원
-            case EXHIBITION, PERFORMANCE, CLASS_EXPERIENCE, FAIR -> {
-                ProgramType chipProgramType =
-                        ProgramType.valueOf(chip.name());
-
-                // programType과 chip으로 다른 유형을 보내면
-                if (programType != null && programType != chipProgramType) {
-                    throw new BusinessException(ErrorCode.INVALID_REQUEST);
-                }
-
-                yield new ProgramFilterCondition(
-                        null, null, chipProgramType, null, null
-                );
-            }
-        };
-    }*/
-
-
     // 기존 API
     private ProgramFilterCondition createFilterCondition(ProgramFilterChip chip) {
         return createFilterCondition(null, chip);
@@ -649,13 +593,7 @@ public class ProgramService {
 
         program.updateStatus(status);
 
-        List<ProgramImageResponse> images = programImageService.getOrderedImages(programId);
-
-        List<ProgramKeywordResponse> keywords = programKeywordService.getKeywords(programId).stream()
-                .map(ProgramKeywordResponse::from)
-                .toList();
-
-        return ProgramResponse.from(program, images, keywords);
+        return toBasicProgramResponse(program);
     }
 
     /**
@@ -712,22 +650,7 @@ public class ProgramService {
                                 )
                         );
 
-        List<ProgramImageResponse> images =
-                programImageService.getOrderedImages(
-                        programId
-                );
-
-        List<ProgramKeywordResponse> keywords =
-                programKeywordService.getKeywords(programId)
-                        .stream()
-                        .map(ProgramKeywordResponse::from)
-                        .toList();
-
-        return ProgramResponse.from(
-                program,
-                images,
-                keywords
-        );
+        return toBasicProgramResponse(program);
     }
 
     @Transactional(readOnly = true)

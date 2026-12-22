@@ -65,17 +65,23 @@ Hibernate가 엔티티와 스키마를 대조(`validate`)한다.
 
 ## 알려진 tech debt
 
-- **`social_accounts` collation 불일치**: 이 테이블만 `utf8mb4_0900_ai_ci`
-  (나머지 12개는 `utf8mb4_general_ci`). 운영 현실을 그대로 반영한 것.
+- **`social_accounts` collation 불일치** — `V1__baseline.sql`에서 `social_accounts`는
+  `utf8mb4_0900_ai_ci`를, 나머지 12개 테이블은 `utf8mb4_general_ci`를 사용한다.
   정규화하려면 `ALTER TABLE social_accounts CONVERT TO CHARACTER SET utf8mb4
   COLLATE utf8mb4_general_ci` — `uk_social_provider_subject` 유니크 인덱스
   재생성과 문자열 비교 동작 변화를 검토한 뒤 별도 마이그레이션으로 진행.
-- **`curator_applications` / `search_histories`**: 각각 `feat/curator/application`,
-  검색 기능 브랜치에만 존재. 해당 브랜치가 Flyway 적용된 main을 rebase한 뒤
-  자기 PR에 `V<타임스탬프>__create_xxx.sql`을 담아 반영한다. 로컬에
-  `ddl-auto: update`가 만든 잔재 테이블이 있으면 마이그레이션 전에 `DROP TABLE`.
+
+## 큐레이터 지원서와 최근 검색어
+
+- `curator_applications` 테이블은 [V202609070956__create_curator_applications.sql](../src/main/resources/db/migration/V202609070956__create_curator_applications.sql)에서 생성한다.
+- 로그인 사용자의 최근 검색어는 `RecentSearchService`가 Redis의 정렬된 집합(Sorted Set)에 저장한다. 현재 Flyway 마이그레이션에는 `search_histories` 테이블을 만드는 SQL이 없다.
 
 ## 운영 배포 파이프라인
 
-> Step 9(deploy.yml 재구성) 완료 후 이 섹션 채움:
-> prepare(마이그레이션 요약·위험도) → 승인 → RDS 스냅샷 → 마이그레이션(앱 부팅) → health check
+[`deploy.yml`](../.github/workflows/deploy.yml)은 `main` 브랜치에 푸시할 때 실행된다.
+
+1. `prepare` 작업에서 Gradle 빌드와 테스트를 실행하고 JAR을 업로드한다. 추가된 마이그레이션을 작업 요약에 표시한다.
+2. `prepare`가 성공하면 `deploy` 작업을 `production` 환경에서 실행한다. 승인 필요 여부는 해당 환경의 설정에 따른다.
+3. 배포 전 RDS 스냅샷을 생성하고 상태가 `available`이 될 때까지 기다린다.
+4. EC2에서 서비스를 중지하고 JAR을 교체한 뒤 시작한다. 앱이 시작될 때 Flyway가 미적용 마이그레이션을 실행하고 Hibernate가 스키마를 검증한다.
+5. EC2에서 `/actuator/health`가 HTTP 200을 반환하는지 확인한다.

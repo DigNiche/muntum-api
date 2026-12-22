@@ -62,7 +62,7 @@ public class TermsService {
         terms.softDelete(deletedBy);
     }
 
-    // 현재 게시 중인 약관 목록 (로그인 사용자용)
+    // 관리자용 약관 목록에는 삭제되지 않은 활성·비활성 약관을 모두 포함한다.
     @Transactional(readOnly = true)
     public List<TermsSummaryResponse> getActiveTerms() {
         return termsRepository.findAllByDeletedAtIsNull().stream()
