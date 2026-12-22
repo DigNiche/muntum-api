@@ -65,7 +65,8 @@ public class ProgramService {
     private final CuratorProfileService curatorProfileService;
     private final PublicCurationQueryService publicCurationQueryService;
 
-    private static final List<ProgramStatus> MANAGER_VIEWABLE = List.of(ProgramStatus.ACTIVE, ProgramStatus.HIDDEN, ProgramStatus.ENDED);
+    // ProgramQueryService(같은 패키지)도 쓰도록 package-private으로 둔다
+    static final List<ProgramStatus> MANAGER_VIEWABLE = List.of(ProgramStatus.ACTIVE, ProgramStatus.HIDDEN, ProgramStatus.ENDED);
     private static final int MAP_MAX_RESULTS = 200;
     // ProgramQueryService(같은 패키지)도 쓰도록 package-private으로 둔다
     static final List<ProgramStatus> ACTIVE_ONLY = List.of(ProgramStatus.ACTIVE); // 현재 운영중
@@ -94,23 +95,26 @@ public class ProgramService {
         // 이미지 검증 후 진행 : 지오코딩 호출 및 프로그램 저장 전에 실패하도록
         programImageService.validateImageFiles(files);
 
+        // 1. 키워드 검증
+        List<Keyword> keywords = programKeywordService.validateAndGetKeywords(request.keywordNames());
+
         Program program = request.toEntity();
 
         if (request.operatingPeriod() != null) {
             List<LocalDate> operatingPeriod = validateProgramPeriod(request.operatingPeriod());
             program.updateOperatingPeriod(operatingPeriod);
         }
-
+        // 2. 지오코딩
         GeoCoordinate coord = geocodingService.getCoordinate(request.address()).orElseThrow(() -> new BusinessException(ErrorCode.ADDRESS_NOT_FOUD));
 
         program.setLatitude(BigDecimal.valueOf(coord.latitude()));
         program.setLongitude(BigDecimal.valueOf(coord.longitude()));
-
+        // 3. Entity 저장
         Program savedProgram = programRepository.save(program);
-
+        // 4. 이미지 업로드 (위에서 실패 시, S3에 업로드된 이미지가 남지 않도록 1~4 순서 보장 필요)
         programImageService.uploadImages(savedProgram, files);
 
-        programKeywordService.saveKeywords(savedProgram, request.keywordNames());
+        programKeywordService.saveKeywords(savedProgram, keywords);
 
         return savedProgram;
     }
@@ -285,7 +289,8 @@ public class ProgramService {
 
 
     // 헬퍼: toCardResponsePage의 List 버전 (썸네일/키워드 배치 조회 동일)
-    private List<ProgramCardResponse> toCardResponseList(List<Program> programs) {
+    // ProgramQueryService(같은 패키지)도 카드 응답 변환에 쓰도록 package-private으로 둔다
+    List<ProgramCardResponse> toCardResponseList(List<Program> programs) {
         if (programs.isEmpty()) {
             return List.of();
         }
@@ -356,7 +361,7 @@ public class ProgramService {
                 request.inquiryContact()
         );
 
-        // 프로그램 키워드 수정
+        // 프로그램 키워드 수정 : null이면 미변경, 빈 목록이면 PROGRAM_KEYWORD_REQUIRED(ErrorCode)
         if (request.keywordNames() != null) {
             programKeywordService.replaceKeywords(program, request.keywordNames());
         }
@@ -645,6 +650,8 @@ public class ProgramService {
 
     @Transactional
     public ProgramResponse updateProgramStatus(UUID programId, ProgramStatus status) {
+        if (status == ProgramStatus.DELETED) throw new BusinessException(ErrorCode.RESTRICTED_STATUS_CHANGE);
+
         Program program = getExistingProgram(programId);
 
         program.updateStatus(status);

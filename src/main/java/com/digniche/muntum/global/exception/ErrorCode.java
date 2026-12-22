@@ -78,6 +78,8 @@ public enum ErrorCode {
     INVALID_SEARCH_CONDITION("P003", "검색어 검색과 키워드 검색은 동시에 사용할 수 없습니다.", HttpStatus.BAD_REQUEST),
     INVALID_ACCESS_SECTION("P004", "Hot 필터 칩은 지도에서만 사용할 수 있습니다.", HttpStatus.BAD_REQUEST),
     INVALID_RESERVATION_TYPE("P005", "존재하지 않는 예약 방식입니다.", HttpStatus.BAD_REQUEST),
+    PROGRAM_KEYWORD_REQUIRED("P006", "키워드를 하나 이상 선택해야 합니다.", HttpStatus.BAD_REQUEST),
+    RESTRICTED_STATUS_CHANGE("P007", "DELETED 상태는 상태 변경 API로 바꿀 수 없습니다. 프로그램을 삭제할 때 서버가 직접 바꿉니다.", HttpStatus.BAD_REQUEST),
 
     // 이미지
     IMAGE_NOT_FOUND("I001", "존재하지 않는 이미지입니다.", HttpStatus.NOT_FOUND),
@@ -118,6 +120,7 @@ public enum ErrorCode {
     KEYWORD_NOT_FOUND("K001", "존재하지 않는 키워드입니다", HttpStatus.BAD_REQUEST),
     KEYWORD_ALREADY_EXISTS("K002", "이미 존재하는 키워드입니다", HttpStatus.CONFLICT),
     INVALID_KEYWORD_TYPE("K003", "유효하지 않은 키워드 타입입니다", HttpStatus.BAD_REQUEST),
+    KEYWORD_REQUIRED_BY_PROGRAMS("K004", "이 키워드만 연결된 프로그램이 있어 삭제할 수 없습니다", HttpStatus.CONFLICT),
 
     // 스크랩
     SCRAP_NOT_FOUND("C001", "존재하지 않는 스크랩입니다", HttpStatus.NOT_FOUND),
