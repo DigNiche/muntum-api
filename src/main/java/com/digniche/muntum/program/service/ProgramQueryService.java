@@ -1,12 +1,16 @@
 package com.digniche.muntum.program.service;
 
 import com.digniche.muntum.global.PageResponse;
+import com.digniche.muntum.global.exception.BusinessException;
+import com.digniche.muntum.global.exception.ErrorCode;
+import com.digniche.muntum.keyword.repository.KeywordRepository;
 import com.digniche.muntum.program.dto.response.FeaturedKeywordResponse;
 import com.digniche.muntum.program.dto.response.MostSelectedTasteCardResponse;
 import com.digniche.muntum.program.dto.response.TasteKeywordProgramCardResponse;
 import com.digniche.muntum.program.dto.response.ProgramCardResponse;
 import com.digniche.muntum.program.entity.Program;
 import com.digniche.muntum.program.repository.ProgramQueryRepository;
+import com.digniche.muntum.program.repository.ProgramRepository;
 import com.digniche.muntum.program.service.mostselectedtaste.MostSelectedTastePicker;
 import com.digniche.muntum.program.service.mostselectedtaste.MostSelectedTastePicker.Pick;
 import com.digniche.muntum.program.service.mostselectedtaste.MostSelectedTasteReader;
@@ -46,6 +50,8 @@ public class ProgramQueryService {
     private static final int MAX_PICK_ATTEMPTS = 3;
 
     private final ProgramQueryRepository programQueryRepository;
+    private final ProgramRepository programRepository;
+    private final KeywordRepository keywordRepository;
     private final ProgramService programService;
     private final MostSelectedTasteSnapshotProvider snapshotProvider;
     private final MostSelectedTasteReader tasteReader;
@@ -138,5 +144,36 @@ public class ProgramQueryService {
                 unsorted
         );
         return PageResponse.from(programService.toCardResponsePage(programPage));
+    }
+
+    /**
+     * 키워드에 연결된 프로그램 목록 조회 (관리자 키워드 관리 화면)
+     * - 비활성 키워드도 조회 가능
+     * - ACTIVE/HIDDEN/ENDED 프로그램들 포함. DELETED 제외
+     */
+    public PageResponse<ProgramCardResponse> getProgramsByKeyword(UUID keywordId, Pageable pageable) {
+        if (!keywordRepository.existsById(keywordId)) {
+            throw new BusinessException(ErrorCode.KEYWORD_NOT_FOUND);
+        }
+        // 정렬(순서)은 쿼리에서 정해지므로 요청의 Pageable sort는 무시
+        Pageable unsorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+
+        Page<Program> programPage = programRepository.findProgramsByKeywordId(
+                keywordId,
+                ProgramService.MANAGER_VIEWABLE,
+                unsorted
+        );
+        return PageResponse.from(programService.toCardResponsePage(programPage));
+    }
+
+
+    /**
+     * keywordId 키워드를 지우면 활성 키워드가 0개가 되는 프로그램 목록 조회
+     * - 비활성 키워드만 남는 프로그램도 포함
+     * - 삭제되지 않은 ACTIVE·HIDDEN·ENDED 프로그램만, 등록일 최신순
+     */
+    public List<ProgramCardResponse> getProgramsOnlyLinkedTo(UUID keywordId) {
+        List<Program> programs = programRepository.findProgramsLeftWithoutActiveKeyword(keywordId, ProgramService.MANAGER_VIEWABLE);
+        return programService.toCardResponseList(programs);
     }
 }

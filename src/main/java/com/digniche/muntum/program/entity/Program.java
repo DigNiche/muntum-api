@@ -215,7 +215,12 @@ public class Program extends BaseEntity {
         this.longitude = longitude;
     }
 
+    /**
+     * 프로그램 삭제
+     * - DELETED 상태로 변경은 이 메서드에서만 가능(상태 변경 API로는 불가능)
+     */
     public void softDelete(UUID deletedBy) {
+        this.status = ProgramStatus.DELETED;
         this.deletedAt = LocalDateTime.now();
         this.deletedBy = deletedBy;
     }

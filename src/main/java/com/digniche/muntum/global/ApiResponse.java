@@ -40,4 +40,19 @@ public class ApiResponse<T> {
                 .message(message)
                 .build();
     }
+
+    // 실패 응답에 data를 함께 담을 때 (BusinessExceptionWithData)
+    public static <T> ApiResponse<T> fail(
+            int status,
+            String error,
+            String message,
+            T data
+    ) {
+        return ApiResponse.<T>builder()
+                .status(status)
+                .error(error)
+                .message(message)
+                .data(data)
+                .build();
+    }
 }
